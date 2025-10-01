@@ -1,26 +1,44 @@
 version: '3.8'
 services:
   db:
-    image: postgres:15
+    image: postgres:17-alpine
+    restart: always
     environment:
       POSTGRES_DB: priority_board
-      POSTGRES_USER: alfgunnarandersen
-      POSTGRES_PASSWORD: yourpassword
+      POSTGRES_USER: pb_backend
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - ./priority-board-backend/database/init.sql:/docker-entrypoint-initdb.d/init.sql
-    ports:
-      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d priority_board -U pb_backend"]
+      interval: 1s
+      timeout: 5s
+      retries: 10
 
   backend:
-    build: ./priority-board-backend
-    env_file: ./priority-board-backend/.env
+    image: node:24-alpine
+    restart: always
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    working_dir: /app
+    environment:
+      DATABASE_URL: postgresql://pb_backend:${POSTGRES_PASSWORD}@db:5432/priority_board
+    volumes:
+      - ./priority-board-backend:/app
+    command: ["/bin/sh", "-c", "npm ci --omit=dev && npm start"]
     ports:
       - "3000:3000"
 
   frontend:
-    build: ./priority-board-frontend
-    env_file: ./priority-board-frontend/.env
+    image: node:24-alpine
+    restart: always
+    working_dir: /app
+    environment:
+      VITE_APP_TITLE: "Task priority board"
+#      VITE_API_URL: "" # Defaults to localhost:3000
+    volumes:
+      - ./priority-board-frontend:/app
+    command: ["/bin/sh", "-c", "npm ci && npm run build && npm run preview -- --host 0.0.0.0 --port 8080"]
     ports:
       - "8080:8080"

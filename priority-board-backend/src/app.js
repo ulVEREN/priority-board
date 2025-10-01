@@ -18,7 +18,6 @@ app.use(cors({
   origin: [
     'http://localhost:8080',
     'http://localhost:5173',
-    'https://your-frontend-domain.com',
     process.env.FRONTEND_URL
   ].filter(Boolean),
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
